@@ -9,6 +9,14 @@ import { join } from 'node:path';
 import { safeString, requireFinite } from '../src/connection.js';
 import { setSymbol, setTimeframe, setType, manageIndicator, setVisibleRange } from '../src/core/chart.js';
 import { drawShape } from '../src/core/drawing.js';
+import { openScript } from '../src/core/pine.js';
+import { layoutSwitch } from '../src/core/ui.js';
+import { z } from 'zod';
+import { registerHealthTools } from '../src/tools/health.js';
+import { registerUiTools } from '../src/tools/ui.js';
+import { registerIndicatorTools } from '../src/tools/indicators.js';
+import { registerAlertTools } from '../src/tools/alerts.js';
+import { registerDataTools } from '../src/tools/data.js';
 
 // ── Mock helpers ─────────────────────────────────────────────────────────
 
@@ -326,5 +334,35 @@ describe('path traversal prevention', () => {
   it('batch.js strips path separators from filename', () => {
     const source = readFileSync(new URL('../src/core/batch.js', import.meta.url), 'utf8');
     assert.ok(source.includes(".replace(/[\\/\\\\]/g, '_')"));
+  });
+});
+
+// ── yes/no arguments and blank names ─────────────────────────────────────
+
+describe('tool arguments — "false" means no, blank names match nothing', () => {
+  const shapes = {};
+  const server = { tool: (name, _description, shape) => { shapes[name] = shape; } };
+  for (const register of [registerHealthTools, registerUiTools, registerIndicatorTools, registerAlertTools, registerDataTools]) register(server);
+
+  const cases = [
+    ['alert_delete', 'delete_all'], ['tv_launch', 'kill_existing'], ['ui_mouse_click', 'double_click'],
+    ['indicator_toggle_visibility', 'visible'], ['data_get_ohlcv', 'summary'], ['data_get_pine_lines', 'verbose'],
+    ['data_get_pine_labels', 'verbose'], ['data_get_pine_boxes', 'verbose'],
+  ];
+  for (const [tool, key] of cases) {
+    it(`${tool}.${key} reads the text "false" as false`, () => {
+      const field = z.object({ [key]: shapes[tool][key] });
+      assert.equal(field.parse({ [key]: 'false' })[key], false);
+      assert.equal(field.parse({ [key]: 'true' })[key], true);
+      assert.equal(field.parse({ [key]: false })[key], false);
+      assert.equal(field.safeParse({ [key]: 'no' }).success, false);
+    });
+  }
+
+  it('pine_open and layout_switch refuse a blank name before touching the chart', async () => {
+    for (const name of ['', '   ']) {
+      await assert.rejects(openScript({ name }), /name is required/);
+      await assert.rejects(layoutSwitch({ name }), /name is required/);
+    }
   });
 });

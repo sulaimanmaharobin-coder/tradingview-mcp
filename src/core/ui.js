@@ -127,6 +127,8 @@ export async function layoutList() {
 }
 
 export async function layoutSwitch({ name }) {
+  // A blank name matches every layout, and switching then discards unsaved changes.
+  if (!String(name ?? '').trim()) throw new Error('name is required');
   const escaped = JSON.stringify(name);
   const result = await evaluateAsync(`
     new Promise(function(resolve) {

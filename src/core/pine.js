@@ -535,6 +535,9 @@ export async function newScript({ type }) {
 }
 
 export async function openScript({ name }) {
+  // A blank name is a substring of every title, so it would open (and overwrite the editor with) the first script.
+  if (!String(name ?? '').trim()) throw new Error('name is required');
+
   const editorReady = await ensurePineEditorOpen();
   if (!editorReady) throw new Error('Could not open Pine Editor.');
 
